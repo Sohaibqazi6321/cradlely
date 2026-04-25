@@ -1,6 +1,21 @@
 class AppConstants {
-  // API
-  static const String apiBaseUrl = 'http://localhost:8000'; // Change for production
+  // API Base URLs
+  static const String apiBaseUrl = 'http://localhost:8000'; // Development
+  // static const String apiBaseUrl = 'https://api.cradlely.com'; // Production
+  
+  // Local Storage Keys
+  static const String tokenKey = 'auth_token';
+  static const String userDataKey = 'user_data';
+  static const String appSettingsKey = 'app_settings';
+  
+  // Feature Flags
+  static const bool enableAnalytics = false;
+  static const bool enablePushNotifications = true;
+  
+  // App Settings Defaults
+  static const bool defaultDarkMode = false;
+  static const String defaultLanguage = 'en';
+  static const bool defaultNotificationsEnabled = true;
   
   // App Info
   static const String appName = 'Cradlely';

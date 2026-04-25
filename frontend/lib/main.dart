@@ -1,91 +1,47 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:cradlely/app/app.dart';
-import 'package:cradlely/core/theme/app_theme.dart';
-import 'package:cradlely/core/constants/app_constants.dart';
-import 'package:cradlely/features/onboarding/domain/models/onboarding_model.dart';
-import 'package:cradlely/features/recovery/domain/models/recovery_model.dart';
-import 'package:dio/dio.dart';
+import 'package:nurturea/app/app.dart';
+import 'package:path_provider/path_provider.dart' as path_provider;
 
-// Service providers
-final dioProvider = Provider<Dio>((ref) {
-  final dio = Dio(
-    BaseOptions(
-      baseUrl: AppConstants.apiBaseUrl,
-      connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 10),
-      headers: {'Content-Type': 'application/json'},
-    ),
-  );
-  return dio;
-});
-
-final onboardingBoxProvider = Provider<Box<OnboardingModel>>((ref) {
-  throw UnimplementedError('Hive box not initialized');
-});
-
-final recoveryPlanBoxProvider = Provider<Box<RecoveryPlanModel>>((ref) {
-  throw UnimplementedError('Hive box not initialized');
-});
-
-final activitiesBoxProvider = Provider<Box<DailyActivityModel>>((ref) {
-  throw UnimplementedError('Hive box not initialized');
-});
-
-final checkInsBoxProvider = Provider<Box<DailyCheckInModel>>((ref) {
-  throw UnimplementedError('Hive box not initialized');
-});
-
-final contentBoxProvider = Provider<Box<ContentItemModel>>((ref) {
-  throw UnimplementedError('Hive box not initialized');
-});
+/// Constants for Hive box names used throughout the app
+class HiveBoxes {
+  static const String onboarding = 'onboarding';
+  static const String user = 'user';
+  static const String recovery = 'recovery';
+  static const String dailyCheckins = 'daily_checkins';
+  static const String settings = 'settings';
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
-  // Initialize Hive
-  await Hive.initFlutter();
+  // Set preferred orientations to portrait only
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.portraitUp,
+    DeviceOrientation.portraitDown,
+  ]);
   
-  // Register Hive adapters
-  Hive.registerAdapter(OnboardingModelAdapter());
-  Hive.registerAdapter(RecoveryPlanModelAdapter());
-  Hive.registerAdapter(DailyActivityModelAdapter());
-  Hive.registerAdapter(DailyCheckInModelAdapter());
-  Hive.registerAdapter(ContentItemModelAdapter());
+  // Initialize Hive for local storage
+  final appDocDir = await path_provider.getApplicationDocumentsDirectory();
+  await Hive.initFlutter(appDocDir.path);
   
-  // Open Hive boxes
-  final onboardingBox = await Hive.openBox<OnboardingModel>(AppConstants.onboardingBoxName);
-  final recoveryPlanBox = await Hive.openBox<RecoveryPlanModel>(AppConstants.recoveryPlanBoxName);
-  final activitiesBox = await Hive.openBox<DailyActivityModel>(AppConstants.activitiesBoxName);
-  final checkInsBox = await Hive.openBox<DailyCheckInModel>(AppConstants.checkInsBoxName);
-  final contentBox = await Hive.openBox<ContentItemModel>(AppConstants.contentBoxName);
+  // Register Hive adapters (we'll use manual serialization for complex models)
+  
+  // Open all required Hive boxes
+  await Future.wait([
+    Hive.openBox(HiveBoxes.onboarding),
+    Hive.openBox(HiveBoxes.user),
+    Hive.openBox(HiveBoxes.recovery),
+    Hive.openBox(HiveBoxes.dailyCheckins),
+    Hive.openBox(HiveBoxes.settings),
+  ]);
   
   runApp(
-    ProviderScope(
-      overrides: [
-        onboardingBoxProvider.overrideWithValue(onboardingBox),
-        recoveryPlanBoxProvider.overrideWithValue(recoveryPlanBox),
-        activitiesBoxProvider.overrideWithValue(activitiesBox),
-        checkInsBoxProvider.overrideWithValue(checkInsBox),
-        contentBoxProvider.overrideWithValue(contentBox),
-      ],
-      child: const CradlelyApp(),
+    const ProviderScope(
+      child: App(),
     ),
   );
 }
-
-class CradlelyApp extends ConsumerWidget {
-  const CradlelyApp({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return MaterialApp(
-      title: AppConstants.appName,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.system,
-      home: const App(),
-    );
-  }
-} 

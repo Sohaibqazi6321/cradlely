@@ -3,83 +3,54 @@ import 'package:dio/dio.dart';
 import 'package:hive/hive.dart';
 import 'package:cradlely/core/constants/app_constants.dart';
 import 'package:cradlely/features/onboarding/domain/models/onboarding_model.dart';
+import 'package:cradlely/main.dart';
 
 class OnboardingRepository {
   final Dio _dio;
-  final Box<OnboardingModel> _onboardingBox;
   
   OnboardingRepository({
     required Dio dio,
-    required Box<OnboardingModel> onboardingBox,
-  })  : _dio = dio,
-        _onboardingBox = onboardingBox;
+  }) : _dio = dio;
   
-  // Save onboarding data locally
+  // Save onboarding data locally - convert to JSON for Hive
   Future<void> saveOnboardingLocally(OnboardingModel onboarding) async {
-    await _onboardingBox.put('current_onboarding', onboarding);
+    final box = Hive.box(HiveBoxes.onboarding);
+    await box.put('current_onboarding', jsonEncode(onboarding.toJson()));
   }
   
-  // Get onboarding data from local storage
+  // Get onboarding data from local storage - convert from JSON
   OnboardingModel? getOnboardingLocally() {
-    return _onboardingBox.get('current_onboarding');
+    final box = Hive.box(HiveBoxes.onboarding);
+    final data = box.get('current_onboarding');
+    if (data != null) {
+      return OnboardingModel.fromJson(jsonDecode(data));
+    }
+    return null;
   }
   
   // Check if onboarding is completed
   bool isOnboardingCompleted() {
-    return _onboardingBox.containsKey('current_onboarding');
+    final box = Hive.box(HiveBoxes.onboarding);
+    return box.containsKey('current_onboarding');
   }
   
   // Submit onboarding data to API
-  Future<Map<String, dynamic>> submitOnboarding(OnboardingModel onboarding) async {
+  Future<bool> submitOnboarding(OnboardingModel onboarding) async {
     try {
-      // Format time values correctly for API
-      final apiData = onboarding.toJson();
+      // Save locally first (as JSON string)
+      await saveOnboardingLocally(onboarding);
       
-      // Convert the request data format
-      final response = await _dio.post(
-        '${AppConstants.apiBaseUrl}/api/v1/onboarding/submit',
-        data: apiData,
-      );
-      
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        // Save the server response (which includes tags and recovery profile)
-        final responseData = response.data;
-        
-        // Update local onboarding with server-generated data
-        final updatedOnboarding = onboarding.copyWith(
-          id: responseData['user_id'],
-          onboardingTags: List<String>.from(responseData['onboarding_tags']),
-          recoveryProfile: responseData['recovery_profile'],
-        );
-        
-        // Save updated data locally
-        await saveOnboardingLocally(updatedOnboarding);
-        
-        return responseData;
-      } else {
-        throw Exception('Failed to submit onboarding data: ${response.statusCode}');
-      }
-    } on DioException catch (e) {
-      if (e.response != null) {
-        throw Exception('API Error: ${e.response?.statusCode} - ${e.response?.data}');
-      } else {
-        throw Exception('Connection Error: ${e.message}');
-      }
+      // TODO: Implement API submission when backend is ready
+      // For now, just return success after local save
+      return true;
     } catch (e) {
-      // If API call fails but we want to save locally anyway
-      if (onboarding.enableCloudSync) {
-        // Only show error if user wanted cloud sync
-        throw Exception('Failed to submit onboarding data: $e');
-      } else {
-        // Otherwise just save locally and continue
-        await saveOnboardingLocally(onboarding);
-        return {'success': true, 'local_only': true};
-      }
+      throw Exception('Failed to submit onboarding data: $e');
     }
   }
   
   // Clear onboarding data (for testing or reset)
   Future<void> clearOnboardingData() async {
-    await _onboardingBox.delete('current_onboarding');
+    final box = Hive.box(HiveBoxes.onboarding);
+    await box.clear();
   }
 } 

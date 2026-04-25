@@ -1,44 +1,43 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:cradlely/features/onboarding/data/repositories/onboarding_repository_provider.dart';
-import 'package:cradlely/features/onboarding/presentation/pages/onboarding_page.dart';
-import 'package:cradlely/features/recovery/presentation/pages/recovery_page.dart';
+import 'package:go_router/go_router.dart';
+import 'package:nurturea/core/router/app_router.dart';
+import 'package:nurturea/core/theme/app_theme.dart';
+import 'package:nurturea/features/onboarding/domain/providers/onboarding_provider.dart';
 
-// Provider to check if onboarding is completed
-final isOnboardingCompletedProvider = Provider<bool>((ref) {
-  final onboardingRepository = ref.watch(onboardingRepositoryProvider);
-  return onboardingRepository.isOnboardingCompleted();
+/// Provider to check if the app is initialized and ready to use
+final appInitializedProvider = Provider<bool>((ref) {
+  // This will be used to track app initialization status
+  // For the MVP, we'll just return true
+  return true;
 });
 
-// User ID provider for the current user
-final userIdProvider = Provider<String?>((ref) {
-  final onboardingRepository = ref.watch(onboardingRepositoryProvider);
-  final onboarding = onboardingRepository.getOnboardingLocally();
-  return onboarding?.id;
+/// Provider to check if dark mode is enabled
+final darkModeProvider = StateProvider<bool>((ref) {
+  // For the MVP, we'll use the system theme
+  return false;
 });
 
-class App extends ConsumerStatefulWidget {
+/// Main app container widget that sets up providers and state
+class App extends ConsumerWidget {
   const App({super.key});
 
   @override
-  ConsumerState<App> createState() => _AppState();
-}
-
-class _AppState extends ConsumerState<App> {
-  @override
-  void initState() {
-    super.initState();
-    // Any app initialization can go here
-  }
-  
-  @override
-  Widget build(BuildContext context) {
-    final isOnboardingCompleted = ref.watch(isOnboardingCompletedProvider);
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Initialize onboarding state from storage if available
+    ref.read(onboardingProvider.notifier).loadFromStorage();
     
-    return MaterialApp(
-      title: 'Cradlely',
-      theme: Theme.of(context),
-      home: isOnboardingCompleted ? const RecoveryPage() : const OnboardingPage(),
+    // Get the router from provider
+    final router = ref.watch(appRouterProvider);
+    
+    // Return the root widget with MaterialApp.router
+    return MaterialApp.router(
+      title: 'Nurturea',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: ThemeMode.system,
+      routerConfig: router,
     );
   }
-} 
+}
